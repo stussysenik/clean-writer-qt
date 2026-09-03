@@ -1,9 +1,13 @@
 // Clean Writer — root window.
 //
-// Composition mirrors the original App.tsx: a full-viewport surface with the
-// editor centered in a max-width measure, a top bar, a floating syntax panel,
-// and a bottom toolbar. All state lives on the Engine singleton; this file is
-// pure composition + responsive layout.
+// Composition mirrors the original App.tsx: a full-viewport surface with a
+// left Ribbon rail, the editor centered in a max-width measure, a top bar, a
+// floating syntax panel, and a bottom toolbar. All state lives on the Engine
+// singleton; this file is pure composition + responsive layout.
+//
+// Layout: the Window owns the top bar (header) and bottom toolbar (footer);
+// the content area between them holds the Ribbon + Editor. Floating panels and
+// modal overlays (syntax panel, command palette, journal) layer on top.
 
 import QtQuick
 import QtQuick.Controls
@@ -34,14 +38,12 @@ Window {
 
     // Design tokens driven by the active theme (CSS-var equivalent).
     property var t: Engine.activeTheme
-
-    // Re-bind theme tokens whenever the theme changes so all bindings update.
     Connections {
         target: Engine
         function onActiveThemeChanged() { root.t = Engine.activeTheme }
     }
 
-    // Top bar — theme swatches + mode toggles. Hidden in read mode.
+    // --- Top bar (header) — theme swatches + mode toggles. Hidden in read mode. ---
     header: ToolBar {
         visible: !Engine.readMode
         background: Rectangle { color: "transparent" }
@@ -101,15 +103,50 @@ Window {
         }
     }
 
-    // Main editing surface.
-    Editor {
-        anchors.fill: parent
-        anchors.topMargin: 80  // clears the top bar (mirrors original pt-[80px])
+    // --- Bottom toolbar (footer). Hidden in read mode. ---
+    footer: ToolBar {
+        visible: !Engine.readMode
+        background: Rectangle { color: "transparent" }
+        Toolbar {}
     }
 
-    // Bottom stats bar.
-    footer: ToolBar {
-        background: Rectangle { color: "transparent" }
-        StatsBar {}
+    // --- Content area: Editor fills it; Ribbon floats on top of the left edge
+    // (opaque, higher z) so it covers the editor's gutter instead of shifting it. ---
+    Editor {
+        anchors.fill: parent
+        anchors.topMargin: 80   // clears the top bar (mirrors original pt-[80px])
+        z: 1
+    }
+
+    Ribbon {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        visible: !Engine.readMode && !isMobile
+        z: 2
+    }
+
+    // --- Right: floating syntax panel ---
+    SyntaxPanel {
+        visible: Engine.syntaxPanelOpen && !Engine.readMode
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.margins: 16
+        width: 280
+        z: 2
+    }
+
+    // --- Modal overlays (Phase 3) ---
+    CommandPalette {
+        anchors.fill: parent
+        visible: Engine.commandPaletteOpen
+        z: 10
+    }
+
+    Journal {
+        anchors.fill: parent
+        visible: Engine.journalMode
+        z: 5
     }
 }

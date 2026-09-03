@@ -14,6 +14,7 @@
 #ifndef WRITER_ENGINE_H
 #define WRITER_ENGINE_H
 
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 #include <QVariant>
@@ -40,8 +41,23 @@ class WriterEngine : public QObject {
     Q_PROPERTY(bool codeMode READ codeMode WRITE setCodeMode NOTIFY codeModeChanged)
     Q_PROPERTY(bool unstylizedMode READ unstylizedMode WRITE setUnstylizedMode NOTIFY unstylizedModeChanged)
 
+    // --- workstation + view modes (drive the Ribbon / Toolbar / panel) ---
+    Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
+    Q_PROPERTY(QString workstationMode READ workstationMode WRITE setWorkstationMode NOTIFY workstationModeChanged)
+    Q_PROPERTY(QString focusMode READ focusMode WRITE setFocusMode NOTIFY focusModeChanged)
+    Q_PROPERTY(bool novelMode READ novelMode NOTIFY novelModeChanged)
+    Q_PROPERTY(bool journalMode READ journalMode NOTIFY journalModeChanged)
+
     // --- responsive ---
     Q_PROPERTY(bool isMobile READ isMobile WRITE setIsMobile NOTIFY isMobileChanged)
+
+    // --- panels + command palette ---
+    Q_PROPERTY(bool syntaxPanelOpen READ syntaxPanelOpen WRITE setSyntaxPanelOpen NOTIFY syntaxPanelOpenChanged)
+    Q_PROPERTY(bool commandPaletteOpen READ commandPaletteOpen WRITE setCommandPaletteOpen NOTIFY commandPaletteOpenChanged)
+    Q_PROPERTY(QVariantList commands READ commands NOTIFY commandsChanged)
+
+    // --- journal (shared date state for header + calendar) ---
+    Q_PROPERTY(QDateTime journalDate READ journalDate WRITE setJournalDate NOTIFY journalDateChanged)
 
     // --- per-category highlight toggles (12 keys, all default true) ---
     Q_PROPERTY(QVariantMap highlightConfig READ highlightConfig WRITE setHighlightConfig NOTIFY highlightConfigChanged)
@@ -75,6 +91,17 @@ public:
     bool unstylizedMode() const { return m_unstylizedMode; }
     bool isMobile() const { return m_isMobile; }
 
+    QString viewMode() const { return m_viewMode; }
+    QString workstationMode() const { return m_workstationMode; }
+    QString focusMode() const { return m_focusMode; }
+    bool novelMode() const { return m_workstationMode == "novel"; }
+    bool journalMode() const { return m_workstationMode == "journal"; }
+    bool syntaxPanelOpen() const { return m_syntaxPanelOpen; }
+    bool commandPaletteOpen() const { return m_commandPaletteOpen; }
+    QVariantList commands() const { return m_commands; }
+
+    QDateTime journalDate() const { return m_journalDate; }
+
     QVariantMap highlightConfig() const { return m_highlightConfig; }
     QString hoveredCategory() const { return m_hoveredCategory; }
 
@@ -103,9 +130,17 @@ public:
 
     void setHighlightConfig(const QVariantMap &v);
     void setHoveredCategory(const QString &v);
+    void setViewMode(const QString &v);
+    void setWorkstationMode(const QString &v);
+    void setFocusMode(const QString &v);
+    void setSyntaxPanelOpen(bool v);
+    void setCommandPaletteOpen(bool v);
+    void setJournalDate(const QDateTime &v);
 
     Q_INVOKABLE void toggleCategory(const QString &category);
     Q_INVOKABLE void selectTheme(int index);
+    Q_INVOKABLE void cycleFocusMode();
+    Q_INVOKABLE void selectWorkstation(const QString &mode);
     Q_INVOKABLE QString exportMarkdown() const { return m_content; }
 
 signals:
@@ -130,6 +165,15 @@ signals:
     void rhymeColorsChanged();
     void songLinesChanged();
     void activeThemeChanged();
+    void viewModeChanged();
+    void workstationModeChanged();
+    void focusModeChanged();
+    void novelModeChanged();
+    void journalModeChanged();
+    void syntaxPanelOpenChanged();
+    void commandPaletteOpenChanged();
+    void commandsChanged();
+    void journalDateChanged();
 
 private:
     // The 12 syntax categories, in original priority order (urls first).
@@ -137,6 +181,7 @@ private:
 
     void rebuildThemes();
     void recompute();
+    void buildCommands();
     QString buildHighlightHtml() const;
     QString colorHex(const writer::Rgb &c) const;
     QString escapeHtml(const QString &s) const;
@@ -160,6 +205,14 @@ private:
     bool m_codeMode = false;
     bool m_unstylizedMode = false;
     bool m_isMobile = false;
+
+    QString m_viewMode = "write";          // "write" | "preview"
+    QString m_workstationMode = "write";   // "write" | "journal" | "novel"
+    QString m_focusMode = "none";          // "none" | "word" | "sentence" | "paragraph"
+    bool m_syntaxPanelOpen = false;
+    bool m_commandPaletteOpen = false;
+    QVariantList m_commands;
+    QDateTime m_journalDate;
 
     QVariantMap m_highlightConfig;
     QString m_hoveredCategory;

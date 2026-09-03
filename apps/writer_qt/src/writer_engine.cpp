@@ -17,8 +17,46 @@ WriterEngine::WriterEngine(QObject *parent) : QObject(parent) {
     m_doc.text = R"("It is the time you have wasted for your rose that makes your rose so important." — The Little Prince)";
     m_content = QString::fromStdString(m_doc.text);
 
+    m_journalDate = QDateTime::currentDateTime();
+    buildCommands();
+
     rebuildThemes();
     recompute();
+}
+
+// ----------------------------------------------------------------------------
+// Command palette model — static command catalog (mirrors the original's
+// categorized commands). Each entry: {name, category, shortcut, action}.
+// action is a string the CommandPalette routes to the engine.
+// ----------------------------------------------------------------------------
+void WriterEngine::buildCommands() {
+    m_commands.clear();
+    auto cmd = [this](const QString &name, const QString &cat,
+                      const QString &shortcut, const QString &action) {
+        QVariantMap m;
+        m["name"] = name;
+        m["category"] = cat;
+        m["shortcut"] = shortcut;
+        m["action"] = action;
+        m_commands.append(m);
+    };
+    cmd("Toggle song mode", "Mode", "Ctrl+S", "song");
+    cmd("Toggle read mode", "Mode", "Ctrl+R", "read");
+    cmd("Toggle typewriter", "Mode", "Ctrl+T", "typewriter");
+    cmd("Toggle code mode", "Mode", "Ctrl+E", "code");
+    cmd("Toggle unstylized", "Mode", "Ctrl+U", "unstylized");
+    cmd("Cycle focus mode", "Focus", "F2", "cycleFocus");
+    cmd("Focus: none", "Focus", "", "focusNone");
+    cmd("Focus: word", "Focus", "", "focusWord");
+    cmd("Focus: sentence", "Focus", "", "focusSentence");
+    cmd("Focus: paragraph", "Focus", "", "focusParagraph");
+    cmd("Workstation: write", "Workstation", "Ctrl+1", "workWrite");
+    cmd("Workstation: journal", "Workstation", "Ctrl+2", "workJournal");
+    cmd("Workstation: novel", "Workstation", "Ctrl+3", "workNovel");
+    cmd("Open syntax panel", "Panel", "Ctrl+J", "syntaxPanel");
+    cmd("Open theme customizer", "Theme", "Ctrl+K", "themeCustomizer");
+    cmd("Export markdown", "File", "Ctrl+Shift+E", "export");
+    emit commandsChanged();
 }
 
 // ----------------------------------------------------------------------------
@@ -286,3 +324,58 @@ void WriterEngine::toggleCategory(const QString &category) {
 }
 
 void WriterEngine::selectTheme(int index) { setThemeIndex(index); }
+
+// ----------------------------------------------------------------------------
+// Workstation + view modes (drive the Ribbon / Toolbar / panels).
+// ----------------------------------------------------------------------------
+void WriterEngine::setViewMode(const QString &v) {
+    if (m_viewMode == v) return;
+    m_viewMode = v;
+    emit viewModeChanged();
+}
+
+void WriterEngine::setWorkstationMode(const QString &v) {
+    if (m_workstationMode == v) return;
+    m_workstationMode = v;
+    emit workstationModeChanged();
+    // novelMode / journalMode are computed from workstationMode — re-emit so
+    // QML bindings on those re-evaluate.
+    emit novelModeChanged();
+    emit journalModeChanged();
+}
+
+void WriterEngine::setFocusMode(const QString &v) {
+    if (m_focusMode == v) return;
+    m_focusMode = v;
+    emit focusModeChanged();
+}
+
+void WriterEngine::setSyntaxPanelOpen(bool v) {
+    if (m_syntaxPanelOpen == v) return;
+    m_syntaxPanelOpen = v;
+    emit syntaxPanelOpenChanged();
+}
+
+void WriterEngine::setCommandPaletteOpen(bool v) {
+    if (m_commandPaletteOpen == v) return;
+    m_commandPaletteOpen = v;
+    emit commandPaletteOpenChanged();
+}
+
+void WriterEngine::setJournalDate(const QDateTime &v) {
+    if (m_journalDate == v) return;
+    m_journalDate = v;
+    emit journalDateChanged();
+}
+
+// Cycle none -> word -> sentence -> paragraph -> none. Mirrors the original's
+// focus-mode cycling in the Toolbar.
+void WriterEngine::cycleFocusMode() {
+    if (m_focusMode == "none") setFocusMode("word");
+    else if (m_focusMode == "word") setFocusMode("sentence");
+    else if (m_focusMode == "sentence") setFocusMode("paragraph");
+    else setFocusMode("none");
+}
+
+// Select a workstation and keep the derived novelMode/journalMode in lockstep.
+void WriterEngine::selectWorkstation(const QString &mode) { setWorkstationMode(mode); }

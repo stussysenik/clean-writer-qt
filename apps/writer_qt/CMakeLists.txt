@@ -16,9 +16,14 @@ qt_standard_project_setup(REQUIRES 6.4)
 set(QML_SOURCES
     qml/main.qml
     qml/components/Editor.qml
-    qml/components/StatsBar.qml
     qml/components/SongPanel.qml
     qml/components/ThemeSwatches.qml
+    qml/components/Ribbon.qml
+    qml/components/SyntaxPanel.qml
+    qml/components/Toolbar.qml
+    qml/components/CommandPalette.qml
+    qml/components/Journal.qml
+    qml/components/ThemeCustomizer.qml
 )
 
 qt_add_executable(writer_qt
